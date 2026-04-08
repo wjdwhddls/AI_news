@@ -8,6 +8,7 @@ interface NewsStore {
   total: number;
   loading: boolean;
   refreshing: boolean;
+  error: string | null;
   tier: string | undefined;
   setTier: (tier: string | undefined) => void;
   fetchFeed: () => Promise<void>;
@@ -21,22 +22,24 @@ export const useNewsStore = create<NewsStore>((set, get) => ({
   total: 0,
   loading: false,
   refreshing: false,
+  error: null,
   tier: undefined,
 
   setTier: (tier) => {
-    set({ tier, news: [], page: 1, total: 0 });
+    set({ tier, news: [], page: 1, total: 0, error: null });
     get().fetchFeed();
   },
 
   fetchFeed: async () => {
     const { loading, tier } = get();
     if (loading) return;
-    set({ loading: true });
+    set({ loading: true, error: null });
     try {
       const data = await getNewsFeed({ tier, page: 1, limit: 20 });
       set({ news: data.items, page: 1, total: data.total });
     } catch (e) {
       console.error("Failed to fetch news:", e);
+      set({ error: "뉴스를 불러오는데 실패했습니다" });
     } finally {
       set({ loading: false });
     }
@@ -58,13 +61,14 @@ export const useNewsStore = create<NewsStore>((set, get) => ({
   },
 
   refresh: async () => {
-    set({ refreshing: true });
+    set({ refreshing: true, error: null });
     const { tier } = get();
     try {
       const data = await getNewsFeed({ tier, page: 1, limit: 20 });
       set({ news: data.items, page: 1, total: data.total });
     } catch (e) {
       console.error("Failed to refresh news:", e);
+      set({ error: "뉴스를 불러오는데 실패했습니다" });
     } finally {
       set({ refreshing: false });
     }

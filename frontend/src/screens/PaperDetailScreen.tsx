@@ -23,11 +23,13 @@ export default function PaperDetailScreen() {
   const { params } = useRoute<Route>();
   const [paper, setPaper] = useState<Paper | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const { togglePaper, isPaperBookmarked } = useBookmarkStore();
 
   useEffect(() => {
     (async () => {
       try {
+        setError(null);
         const data = await getPaper(params.arxivId);
         setPaper(data);
         // 요약이 pending이면 트리거
@@ -46,14 +48,25 @@ export default function PaperDetailScreen() {
           }
         }
       } catch (e) {
-        console.error(e);
+        console.error("Failed to fetch paper:", e);
+        setError("논문을 불러오는데 실패했습니다");
       } finally {
         setLoading(false);
       }
     })();
   }, [params.arxivId]);
 
-  if (loading || !paper) return <LoadingSpinner />;
+  if (loading) return <LoadingSpinner />;
+
+  if (error || !paper) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>{error ?? "논문을 찾을 수 없습니다"}</Text>
+        </View>
+      </View>
+    );
+  }
 
   const bookmarked = isPaperBookmarked(paper.arxiv_id);
 
@@ -67,7 +80,7 @@ export default function PaperDetailScreen() {
       </View>
 
       {/* Title */}
-      <Text style={styles.title}>{paper.title}</Text>
+      <Text style={styles.title}>{paper.title_ko ?? paper.title}</Text>
 
       {/* Authors */}
       <Text style={styles.authors}>{paper.authors.join(", ")}</Text>
@@ -116,7 +129,7 @@ export default function PaperDetailScreen() {
       {/* Abstract */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>초록</Text>
-        <Text style={styles.abstract}>{paper.abstract}</Text>
+        <Text style={styles.abstract}>{paper.abstract_ko ?? paper.abstract}</Text>
       </View>
     </ScrollView>
   );
@@ -217,5 +230,16 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 14,
     fontWeight: "600",
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  errorText: {
+    color: colors.textMuted,
+    fontSize: 15,
+    textAlign: "center",
   },
 });

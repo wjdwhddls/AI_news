@@ -11,6 +11,11 @@ from app.schemas.paper import PaperResponse
 router = APIRouter(prefix="/api/search", tags=["search"])
 
 
+def _escape_like(value: str) -> str:
+    """LIKE 패턴 특수문자를 이스케이프합니다."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @router.get("/")
 async def search(
     q: str = Query(..., min_length=2),
@@ -21,11 +26,17 @@ async def search(
 ):
     results: dict = {}
     offset = (page - 1) * limit
+    safe_q = _escape_like(q)
 
     if type in ("all", "paper"):
         paper_query = (
             select(Paper)
-            .where(or_(Paper.title.ilike(f"%{q}%"), Paper.abstract.ilike(f"%{q}%")))
+            .where(
+                or_(
+                    Paper.title.ilike(f"%{safe_q}%", escape="\\"),
+                    Paper.abstract.ilike(f"%{safe_q}%", escape="\\"),
+                )
+            )
             .order_by(Paper.published_date.desc())
             .offset(offset)
             .limit(limit)
@@ -38,7 +49,12 @@ async def search(
     if type in ("all", "news"):
         news_query = (
             select(News)
-            .where(or_(News.title.ilike(f"%{q}%"), News.summary.ilike(f"%{q}%")))
+            .where(
+                or_(
+                    News.title.ilike(f"%{safe_q}%", escape="\\"),
+                    News.summary.ilike(f"%{safe_q}%", escape="\\"),
+                )
+            )
             .order_by(News.published_date.desc().nullslast())
             .offset(offset)
             .limit(limit)

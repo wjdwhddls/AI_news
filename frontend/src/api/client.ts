@@ -2,7 +2,7 @@ import axios from "axios";
 import { News, PaginatedResponse, Paper, SearchResponse } from "../types";
 
 const API_BASE_URL = __DEV__
-  ? "http://localhost:8000"
+  ? "http://192.168.0.9:8000"
   : "https://api.example.com";
 
 const api = axios.create({

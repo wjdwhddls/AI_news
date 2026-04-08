@@ -18,8 +18,10 @@ class PaperResponse(BaseModel):
     id: uuid.UUID
     arxiv_id: str
     title: str
+    title_ko: str | None = None
     authors: list[str]
     abstract: str
+    abstract_ko: str | None = None
     categories: list[str]
     published_date: datetime
     pdf_url: str

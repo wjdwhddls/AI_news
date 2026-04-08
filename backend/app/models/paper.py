@@ -24,14 +24,17 @@ class Paper(Base):
     )
     arxiv_id: Mapped[str] = mapped_column(String(50), unique=True, index=True)
     title: Mapped[str] = mapped_column(Text)
-    authors: Mapped[dict] = mapped_column(JSON)  # ["Author1", "Author2", ...]
+    authors: Mapped[list] = mapped_column(JSON)  # ["Author1", "Author2", ...]
     abstract: Mapped[str] = mapped_column(Text)
-    categories: Mapped[dict] = mapped_column(JSON)  # ["cs.AI", "cs.LG"]
+    categories: Mapped[list] = mapped_column(JSON)  # ["cs.AI", "cs.LG"]
     published_date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     pdf_url: Mapped[str] = mapped_column(Text)
 
     citation_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     influence_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    title_ko: Mapped[str | None] = mapped_column(Text, nullable=True)
+    abstract_ko: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     summary_status: Mapped[SummaryStatus] = mapped_column(

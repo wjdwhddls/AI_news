@@ -1,7 +1,7 @@
+import json
 import logging
 import time
 
-import anthropic
 import httpx
 import trafilatura
 from sqlalchemy import select
@@ -17,24 +17,24 @@ logger = logging.getLogger(__name__)
 
 SUMMARY_MIN_LENGTH = 50
 
-NEWS_SUMMARY_PROMPT = """다음 기사의 내용을 2-3줄로 간결하게 한국어로 요약해주세요.
-핵심 내용과 의미를 포함해주세요.
+NEWS_SUMMARY_PROMPT = """다음 기사의 내용을 분석해주세요.
 
 기사 제목: {title}
 기사 본문:
 {content}
 
-요약:"""
+반드시 아래 JSON 형식으로만 응답해주세요. 다른 텍스트는 포함하지 마세요:
+{{
+  "title_ko": "기사 제목의 자연스러운 한국어 번역",
+  "summary": "핵심 내용과 의미를 포함한 2-3줄 한국어 요약"
+}}"""
 
 
 class NewsService:
     def __init__(self):
         settings = get_settings()
-        self.model = "claude-sonnet-4-20250514"
-        api_key = settings.ANTHROPIC_API_KEY
-        self._has_api_key = bool(api_key)
-        if self._has_api_key:
-            self.client = anthropic.Anthropic(api_key=api_key)
+        self.base_url = settings.OLLAMA_BASE_URL
+        self.model = settings.OLLAMA_MODEL
 
     # === 메인 진입점 ===
 
@@ -87,13 +87,20 @@ class NewsService:
         if self._entry_exists(entry.link, session):
             return False
 
-        summary = entry.summary if self._is_summary_sufficient(entry.summary) else None
-        if summary is None:
-            summary = self._fetch_and_summarize(entry)
+        summary = None
+        title_ko = None
+
+        if self._is_summary_sufficient(entry.summary):
+            summary = entry.summary
+        else:
+            result = self._fetch_and_summarize(entry)
+            if result:
+                summary = result["summary"]
+                title_ko = result.get("title_ko")
 
         savepoint = session.begin_nested()
         try:
-            self._create_news_record(entry, source, summary, session)
+            self._create_news_record(entry, source, summary, title_ko, session)
             savepoint.commit()
             return True
         except IntegrityError:
@@ -106,7 +113,7 @@ class NewsService:
 
     # === 콘텐츠 추출 + LLM 요약 ===
 
-    def _fetch_and_summarize(self, entry: ParsedEntry) -> str | None:
+    def _fetch_and_summarize(self, entry: ParsedEntry) -> dict | None:
         """기사 본문을 추출하고 LLM으로 요약합니다."""
         content = self._extract_article_content(entry.link)
         if not content:
@@ -126,33 +133,42 @@ class NewsService:
             response.raise_for_status()
             text = trafilatura.extract(response.text)
             if text and len(text) >= 100:
-                return text[:5000]  # LLM 비용 절감을 위해 제한
+                return text[:5000]
             return None
         except Exception:
             logger.warning(f"기사 본문 추출 실패: {url}")
             return None
 
-    def _generate_summary(self, title: str, content: str) -> str:
-        """Anthropic Claude API로 한국어 요약을 생성합니다."""
-        if not self._has_api_key:
-            logger.warning("ANTHROPIC_API_KEY 미설정 — 요약 생성 건너뜀")
-            return content[:200]
-
+    def _generate_summary(self, title: str, content: str) -> dict | None:
+        """Ollama로 한국어 요약을 생성합니다."""
         try:
             prompt = NEWS_SUMMARY_PROMPT.format(title=title, content=content)
-            response = self.client.messages.create(
-                model=self.model,
-                max_tokens=500,
-                messages=[{"role": "user", "content": prompt}],
+            response = httpx.post(
+                f"{self.base_url}/api/chat",
+                json={
+                    "model": self.model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "stream": False,
+                    "options": {"temperature": 0.3},
+                },
+                timeout=120.0,
             )
-            summary = response.content[0].text.strip()
+            response.raise_for_status()
+
+            response_text = response.json()["message"]["content"].strip()
+
+            # JSON 블록이 ```json ... ``` 로 감싸져 있을 수 있음
+            if response_text.startswith("```"):
+                lines = response_text.split("\n")
+                response_text = "\n".join(lines[1:-1])
+
+            result = json.loads(response_text)
             logger.info(f"뉴스 요약 생성 완료: {title[:50]}")
-            # trafilatura 호출 간 rate limit 방지
             time.sleep(1.0)
-            return summary
-        except anthropic.APIError:
-            logger.exception(f"요약 API 호출 실패: {title[:50]}")
-            return content[:200]
+            return result
+        except Exception:
+            logger.exception(f"요약 생성 실패: {title[:50]}")
+            return {"summary": content[:200]}
 
     # === DB 헬퍼 ===
 
@@ -165,10 +181,12 @@ class NewsService:
         entry: ParsedEntry,
         source: RSSSource,
         summary: str | None,
+        title_ko: str | None,
         session,
     ) -> News:
         news = News(
             title=entry.title,
+            title_ko=title_ko,
             summary=summary,
             source_name=source.name,
             source_url=entry.link,

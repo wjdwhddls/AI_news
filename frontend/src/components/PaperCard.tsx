@@ -32,7 +32,7 @@ export default function PaperCard({ paper, onPress }: Props) {
       </View>
 
       <Text style={styles.title} numberOfLines={2}>
-        {paper.title}
+        {paper.title_ko ?? paper.title}
       </Text>
 
       <Text style={styles.authors} numberOfLines={1}>
@@ -41,7 +41,7 @@ export default function PaperCard({ paper, onPress }: Props) {
       </Text>
 
       <Text style={styles.abstract} numberOfLines={3}>
-        {paper.abstract}
+        {paper.abstract_ko ?? paper.abstract}
       </Text>
 
       <View style={styles.footer}>

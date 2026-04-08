@@ -9,6 +9,7 @@ class NewsResponse(BaseModel):
 
     id: uuid.UUID
     title: str
+    title_ko: str | None = None
     summary: str | None = None
     source_name: str
     source_url: str

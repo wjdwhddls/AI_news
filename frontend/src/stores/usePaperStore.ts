@@ -8,6 +8,7 @@ interface PaperStore {
   total: number;
   loading: boolean;
   refreshing: boolean;
+  error: string | null;
   category: string | undefined;
   setCategory: (category: string | undefined) => void;
   fetchLatest: () => Promise<void>;
@@ -21,22 +22,24 @@ export const usePaperStore = create<PaperStore>((set, get) => ({
   total: 0,
   loading: false,
   refreshing: false,
+  error: null,
   category: undefined,
 
   setCategory: (category) => {
-    set({ category, papers: [], page: 1, total: 0 });
+    set({ category, papers: [], page: 1, total: 0, error: null });
     get().fetchLatest();
   },
 
   fetchLatest: async () => {
     const { loading, category } = get();
     if (loading) return;
-    set({ loading: true });
+    set({ loading: true, error: null });
     try {
       const data = await getLatestPapers({ category, page: 1, limit: 20 });
       set({ papers: data.items, page: 1, total: data.total });
     } catch (e) {
       console.error("Failed to fetch papers:", e);
+      set({ error: "논문을 불러오는데 실패했습니다" });
     } finally {
       set({ loading: false });
     }
@@ -62,13 +65,14 @@ export const usePaperStore = create<PaperStore>((set, get) => ({
   },
 
   refresh: async () => {
-    set({ refreshing: true });
+    set({ refreshing: true, error: null });
     const { category } = get();
     try {
       const data = await getLatestPapers({ category, page: 1, limit: 20 });
       set({ papers: data.items, page: 1, total: data.total });
     } catch (e) {
       console.error("Failed to refresh papers:", e);
+      set({ error: "논문을 불러오는데 실패했습니다" });
     } finally {
       set({ refreshing: false });
     }

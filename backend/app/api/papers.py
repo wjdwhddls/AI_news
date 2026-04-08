@@ -1,7 +1,9 @@
 import asyncio
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
@@ -21,7 +23,13 @@ async def get_latest_papers(
 ):
     query = select(Paper).order_by(Paper.published_date.desc())
     if category:
-        query = query.where(Paper.categories.op("@>")(f'["{category}"]'))
+        if not re.match(r'^[a-zA-Z]{1,10}\.[A-Z]{2,4}$', category):
+            raise HTTPException(status_code=400, detail="Invalid category format")
+        query = query.where(
+            Paper.categories.cast(JSONB).op("@>")(
+                literal(f'["{category}"]').cast(JSONB)
+            )
+        )
 
     count_query = select(func.count()).select_from(query.subquery())
     total = await db.scalar(count_query) or 0
@@ -49,9 +57,9 @@ async def get_paper_summary(arxiv_id: str, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Paper not found")
 
     if paper.summary_status == SummaryStatus.PENDING:
-        summarize_paper.delay(arxiv_id)
         paper.summary_status = SummaryStatus.PROCESSING
         await db.commit()
+        summarize_paper.delay(arxiv_id)
 
     return {
         "arxiv_id": paper.arxiv_id,
@@ -72,6 +80,8 @@ async def analyze_paper(req: AnalyzeRequest, db: AsyncSession = Depends(get_db))
 
     if paper:
         if paper.summary_status == SummaryStatus.PENDING:
+            paper.summary_status = SummaryStatus.PROCESSING
+            await db.commit()
             summarize_paper.delay(arxiv_id)
         return {"arxiv_id": paper.arxiv_id, "status": paper.summary_status}
 

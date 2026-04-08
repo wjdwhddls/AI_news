@@ -37,7 +37,7 @@ export default function NewsCard({ item, onPress }: Props) {
       </View>
 
       <Text style={styles.title} numberOfLines={2}>
-        {item.title}
+        {item.title_ko ?? item.title}
       </Text>
 
       {item.summary && (

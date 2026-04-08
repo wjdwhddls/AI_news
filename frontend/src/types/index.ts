@@ -2,8 +2,10 @@ export interface Paper {
   id: string;
   arxiv_id: string;
   title: string;
+  title_ko: string | null;
   authors: string[];
   abstract: string;
+  abstract_ko: string | null;
   categories: string[];
   published_date: string;
   pdf_url: string;
@@ -28,6 +30,7 @@ export type SummaryStatus = "pending" | "processing" | "completed" | "failed";
 export interface News {
   id: string;
   title: string;
+  title_ko: string | null;
   summary: string | null;
   source_name: string;
   source_url: string;

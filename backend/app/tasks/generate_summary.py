@@ -46,6 +46,8 @@ def summarize_paper(arxiv_id: str):
                 full_text=full_text,
             )
 
+            paper.title_ko = summary.pop("title_ko", None)
+            paper.abstract_ko = summary.pop("abstract_ko", None)
             paper.summary = summary
             paper.summary_status = SummaryStatus.COMPLETED
             session.commit()

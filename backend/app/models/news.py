@@ -22,6 +22,7 @@ class News(Base):
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     title: Mapped[str] = mapped_column(Text)
+    title_ko: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_name: Mapped[str] = mapped_column(String(100), index=True)
     source_url: Mapped[str] = mapped_column(Text, unique=True)  # 원문 링크 (중복 방지)

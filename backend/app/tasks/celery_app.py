@@ -36,4 +36,8 @@ celery_app.conf.beat_schedule = {
         "task": "app.tasks.fetch_news.fetch_all_news",
         "schedule": crontab(minute="*/30"),
     },
+    "summarize-pending-every-1h": {
+        "task": "app.tasks.generate_summary.summarize_pending_papers",
+        "schedule": crontab(minute=0, hour="*"),
+    },
 }

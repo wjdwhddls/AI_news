@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     ANTHROPIC_API_KEY: str = ""
     SEMANTIC_SCHOLAR_API_KEY: str = ""
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL: str = "gemma3:12b"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

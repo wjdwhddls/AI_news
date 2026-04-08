@@ -1,7 +1,7 @@
 import json
 import logging
 
-import anthropic
+import httpx
 
 from app.config import get_settings
 
@@ -16,6 +16,8 @@ SUMMARY_PROMPT = """다음 논문의 내용을 분석하고 아래 형식으로 
 
 반드시 아래 JSON 형식으로만 응답해주세요. 다른 텍스트는 포함하지 마세요:
 {{
+  "title_ko": "논문 제목의 자연스러운 한국어 번역",
+  "abstract_ko": "초록 전체를 자연스러운 한국어로 번역",
   "one_line": "한 줄로 요약 (트위터 수준의 간결한 문장)",
   "key_contributions": ["핵심 기여점 1", "핵심 기여점 2", "핵심 기여점 3"],
   "methodology": "사용된 방법론에 대한 설명",
@@ -27,8 +29,8 @@ SUMMARY_PROMPT = """다음 논문의 내용을 분석하고 아래 형식으로 
 class SummarizerService:
     def __init__(self):
         settings = get_settings()
-        self.client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
-        self.model = "claude-sonnet-4-20250514"
+        self.base_url = settings.OLLAMA_BASE_URL
+        self.model = settings.OLLAMA_MODEL
 
     def summarize_paper(
         self, title: str, abstract: str, full_text: str | None = None
@@ -36,8 +38,7 @@ class SummarizerService:
         """논문을 분석하고 구조화된 한국어 요약을 생성합니다."""
         full_text_section = ""
         if full_text:
-            # Claude 컨텍스트 윈도우를 고려해 80K 문자로 제한
-            truncated = full_text[:80000]
+            truncated = full_text[:30000]
             full_text_section = f"본문 (일부):\n{truncated}"
 
         prompt = SUMMARY_PROMPT.format(
@@ -46,13 +47,19 @@ class SummarizerService:
             full_text_section=full_text_section,
         )
 
-        response = self.client.messages.create(
-            model=self.model,
-            max_tokens=2000,
-            messages=[{"role": "user", "content": prompt}],
+        response = httpx.post(
+            f"{self.base_url}/api/chat",
+            json={
+                "model": self.model,
+                "messages": [{"role": "user", "content": prompt}],
+                "stream": False,
+                "options": {"temperature": 0.3},
+            },
+            timeout=300.0,
         )
+        response.raise_for_status()
 
-        response_text = response.content[0].text.strip()
+        response_text = response.json()["message"]["content"].strip()
 
         # JSON 블록이 ```json ... ``` 로 감싸져 있을 수 있음
         if response_text.startswith("```"):
@@ -62,6 +69,8 @@ class SummarizerService:
         summary = json.loads(response_text)
 
         required_keys = {
+            "title_ko",
+            "abstract_ko",
             "one_line",
             "key_contributions",
             "methodology",
